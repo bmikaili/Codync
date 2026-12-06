@@ -29,7 +29,11 @@ A publish in the bot's own chat, or in a routine run (whose lane is that chat, i
 an artifact card there: a final `agent` entry with `{text: "Artifact: <title>", final: true, artifact: {id, title,
 updatedAt}}`. Older apps show the text. In a group chat or a request from another bot the artifact is saved and in the
 chat's Library, but no card is posted (`card` in the answer says so), and the bot mentions it in its reply. A quiet
-update refreshes the artifact's existing card from any chat and answers `quiet: true`, with no such hint.
+update refreshes the artifact's existing card from any chat and answers `quiet: true`, with no such hint. A publish
+between turns (work the agent left running, or a script on this computer calling `chatCall`) posts its card in the
+bot's own chat with a *done* alert, as `send_message` does then, unless the user stopped the bot's last turn; a
+thread's gets none. Like `send_message`, the actor can't tell such a call from work a room's or another bot's request
+left running, so that work's card lands in the bot's own chat too.
 
 A message about an artifact is a reply to its card: `replyTo` carries the artifact id and quotes it under its current
 title (`replies::quote`), and the bot reads `[Codync: this is about your artifact "<title>" (id …). Its current HTML is

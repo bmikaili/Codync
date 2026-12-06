@@ -261,3 +261,22 @@ async fn a_quiet_update_posts_no_new_card() {
         "the existing card shows the new version"
     );
 }
+
+/// A publish between turns (a local script through `chatCall`, with no turn running) still posts its card in the
+/// bot's own chat.
+#[tokio::test]
+async fn a_publish_between_turns_posts_its_card() {
+    let host = Host::start().await;
+    let (cwd, bot) = artifact_bot(&host).await;
+    let bot = bot.as_str();
+    host.call("send", json!({"botId": bot, "text": "warm up"})).await;
+    cards(&host, bot, 0, 1).await;
+
+    std::fs::write(cwd.join("status.html"), "<h1>Status</h1>").unwrap();
+    let arguments = json!({"path": "status.html", "title": "Status"});
+    let answer = host.call("chatCall", json!({"botId": bot, "name": "publish_artifact", "arguments": arguments})).await;
+    assert!(answer["published"] == true && answer["card"].is_null(), "{answer}");
+    let card = cards(&host, bot, 1, 1).await.remove(0);
+    assert_eq!(card["data"]["artifact"]["id"], answer["artifact"]["id"]);
+    assert_eq!(library(&host, bot).await[0]["artifact"]["entryId"], card["id"], "messages about it reply to its card");
+}

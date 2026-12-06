@@ -1,7 +1,9 @@
-//! File copies run outside the actor; publication still belongs to its original turn. Artifact cards post the same way.
+//! File copies run outside the actor; publication still belongs to its original turn. Artifact cards post the same way,
+//! or between turns in the bot's own chat.
 use super::Actor;
 use crate::chat::files::{self, Snapshot};
 use crate::chat::replies::with_quote;
+use crate::remote::push::{self, AlertKind};
 use crate::store::EntryKind;
 use anyhow::{Result, anyhow, ensure};
 use serde_json::{Value, json};
@@ -100,8 +102,12 @@ impl Actor {
 
     /// A published artifact's card (`chat::artifacts`, its entry's `data`): a message of the turn, like a shared file.
     /// A routine's run posts it too: its lane is the bot's own chat, and that is where the user reads what the run
-    /// published (`#380`). A room's or another bot's request leaves the artifact in the Library with no card.
+    /// published (`#380`). A room's or another bot's request leaves the artifact in the Library with no card; between
+    /// turns it goes to the bot's own chat.
     pub(super) fn post_artifact(&mut self, data: Value) -> Result<String> {
+        if self.turn.is_none() {
+            return self.post_artifact_between_turns(data);
+        }
         self.turn_writes()?;
         ensure!(self.in_own_chat() || self.in_routine(), "artifact cards go only to the bot's own chat");
         let text = data["text"].as_str().unwrap_or_default().to_owned();
@@ -110,6 +116,21 @@ impl Actor {
             self.add_for_user(EntryKind::Agent, data).ok_or_else(|| anyhow!("couldn't save the artifact card"))?;
         self.files.summary = Some(text);
         self.set_activity("Working…");
+        Ok(entry.id)
+    }
+
+    /// A publish between turns (work the agent left running, or a local script through `chatCall`): its card in the
+    /// bot's own chat, with the alert a finished turn sends, unless the user stopped its last turn. Unlike
+    /// `send_between_turns` it needs no running agent, since a script publishes while the bot sleeps.
+    fn post_artifact_between_turns(&self, mut data: Value) -> Result<String> {
+        ensure!(!self.cfg.is_thread(), "no turn is running");
+        ensure!(!self.stop_requested, "the user stopped you: send nothing until they write again");
+        data["author"] = self.cfg.id.as_str().into();
+        let text = data["text"].as_str().unwrap_or_default().to_owned();
+        let entry = self
+            .add_between_turns(EntryKind::Agent, &data)
+            .ok_or_else(|| anyhow!("couldn't save the artifact card"))?;
+        push::notify(&self.hub, &self.cfg, None, &self.cfg.name, &text, AlertKind::Done, None);
         Ok(entry.id)
     }
 
