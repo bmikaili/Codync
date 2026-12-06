@@ -1,5 +1,5 @@
 # Fork-only: apps/maestro/signed-out-pairing.yaml for the Android Dev app, whose setup opens the camera scanner
-# ("Scan the pairing code") before the typed link; Skip leads to it.
+# ("Scan the pairing code") above the typed link, so the field is scrolled to (Skip would leave setup unpaired).
 appId: com.pokai.Codync.android.dev
 ---
 - launchApp:
@@ -7,11 +7,10 @@ appId: com.pokai.Codync.android.dev
     clearState: true
 - tapOn: "Continue without an account"
 - tapOn: "Continue"
-- runFlow:
-    when:
-      visible: "Scan the pairing code"
-    commands:
-      - tapOn: "Skip"
+- assertVisible: "Scan the pairing code"
+- scrollUntilVisible:
+    element: "Pairing link or code"
+    direction: DOWN
 - tapOn: "Pairing link or code"
 - inputText: ${PAIRING_URL}
 - tapOn: "Pair"
