@@ -1,0 +1,21 @@
+# Fork-only: apps/maestro/signed-out-pairing.yaml for the Android Dev app, whose setup opens the camera scanner
+# ("Scan the pairing code") before the typed link; Skip leads to it.
+appId: com.pokai.Codync.android.dev
+---
+- launchApp:
+    appId: com.pokai.Codync.android.dev
+    clearState: true
+- tapOn: "Continue without an account"
+- tapOn: "Continue"
+- runFlow:
+    when:
+      visible: "Scan the pairing code"
+    commands:
+      - tapOn: "Skip"
+- tapOn: "Pairing link or code"
+- inputText: ${PAIRING_URL}
+- tapOn: "Pair"
+- assertVisible: "If the computer asks, check it shows.*"
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 100000

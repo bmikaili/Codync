@@ -19,13 +19,13 @@ URL=$(echo "$PAIR" | python3 -c 'import json,sys; print(json.load(sys.stdin)["pa
 # Approve the phone's pairing request (phone only, no account) as soon as it shows its code.
 ( for _ in $(seq 1 150); do
     "$BIN" access --port $PORT list 2>/dev/null | awk '/code [0-9]/ {print $1}' | while read -r id; do
-      "$BIN" access --port $PORT approve "$id" --phone-only && echo "approved $id"; done
+      sleep 5; "$BIN" access --port $PORT approve "$id" --phone-only && echo "approved $id"; done
     sleep 1; done ) > "$OUT/approver.log" 2>&1 &
 export PATH="$HOME/.maestro/bin:$PATH"
 cd "$GITHUB_WORKSPACE"
 shot() { adb exec-out screencap -p > "$OUT/$1.png" || true; }
-maestro --device emulator-5554 test --test-output-dir "$OUT/pairing" -e PAIRING_URL="$URL" apps/maestro/signed-out-pairing.yaml \
-  || { shot pairing-fail; exit 1; }
+maestro --device emulator-5554 test --test-output-dir "$OUT/pairing" -e PAIRING_URL="$URL" .github/fork/android-pairing.yaml \
+  || { shot pairing-fail; adb exec-out uiautomator dump /dev/tty > "$OUT/pairing-fail.xml" || true; exit 1; }
 flow() {
   maestro --device emulator-5554 test --test-output-dir "$OUT/approval-wait-$1" -e HOST_PORT=$PORT \
     -e HOST_TOKEN="$(cat "$CODYNC_HOME/token")" -e FAKE_AGENT="$GITHUB_WORKSPACE/host/tests/fake_agent.py" \
