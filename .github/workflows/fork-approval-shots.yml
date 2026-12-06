@@ -1,0 +1,47 @@
+# Fork-only (bmikaili/Codync): runs the approval-wait Playwright spec on macOS and keeps its screenshots. Never upstream.
+name: Fork approval-wait shots
+on:
+  pull_request:
+    branches: [ci-base/approval-wait-limit]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust (rust-toolchain.toml)
+        working-directory: host
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: host
+          save-if: false
+      - run: node apps/desktop/tools/native-host.mjs dev
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - working-directory: apps/desktop
+        run: npm ci || npm ci
+      - name: Start the sandbox
+        working-directory: apps/desktop
+        run: |
+          npm run dev -- --sandbox --cdp > "$RUNNER_TEMP/sandbox.log" 2>&1 &
+          for _ in $(seq 1 150); do
+            cdp=$(grep -o 'DevTools protocol *127.0.0.1:[0-9]*' "$RUNNER_TEMP/sandbox.log" | grep -o '[0-9]*$' || true)
+            if [ -n "$cdp" ] && curl -sf "http://127.0.0.1:$cdp/json/version" > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/sandbox.log"
+          exit 1
+      - working-directory: apps/desktop
+        run: npm run e2e -- approval-wait --reporter=list
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: approval-wait-shots
+          path: apps/desktop/test-results
+          retention-days: 30
