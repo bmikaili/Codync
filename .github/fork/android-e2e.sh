@@ -30,8 +30,7 @@ flow() {
   maestro --device emulator-5554 test --test-output-dir "$OUT/approval-wait-$1" -e HOST_PORT=$PORT \
     -e HOST_TOKEN="$(cat "$CODYNC_HOME/token")" -e FAKE_AGENT="$GITHUB_WORKSPACE/host/tests/fake_agent.py" \
     apps/maestro/approval-wait.yaml || { shot "approval-wait-$1-fail"; return 1; }
-  # takeScreenshot writes next to where Maestro ran (older versions) or into the output dir.
-  for f in approval-wait-*.png; do [ -e "$f" ] && mv "$f" "$OUT/android-$1-$f"; done
+  # takeScreenshot writes into the run's output dir (approval-wait-<mode>/<time>/approval-wait/takeScreenshot/).
 }
 flow light
 adb shell cmd uimode night yes
