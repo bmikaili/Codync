@@ -10,6 +10,10 @@ mkdir -p "$OUT" "$CODYNC_HOME"
 "$BIN" serve --bind 0.0.0.0 --port $PORT > "$OUT/host.log" 2>&1 &
 for _ in $(seq 1 60); do curl -sf "http://127.0.0.1:$PORT/health" >/dev/null && break; sleep 1; done
 curl -s "http://127.0.0.1:$PORT/health"; echo
+# The emulator can drop offline right after boot: wait until it settles.
+adb wait-for-device
+until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 2; done
+sleep 15
 adb install -r "$GITHUB_WORKSPACE"/apps/android/app/build/outputs/apk/debug/*.apk
 adb shell pm grant com.pokai.Codync.android.dev android.permission.POST_NOTIFICATIONS || true
 adb reverse tcp:$PORT tcp:$PORT || true
@@ -24,7 +28,8 @@ URL=$(echo "$PAIR" | python3 -c 'import json,sys; print(json.load(sys.stdin)["pa
 export PATH="$HOME/.maestro/bin:$PATH"
 cd "$GITHUB_WORKSPACE"
 shot() { adb exec-out screencap -p > "$OUT/$1.png" || true; }
-maestro --device emulator-5554 test --test-output-dir "$OUT/pairing" -e PAIRING_URL="$URL" .github/fork/android-pairing.yaml \
+pair() { maestro --device emulator-5554 test --test-output-dir "$OUT/pairing" -e PAIRING_URL="$URL" .github/fork/android-pairing.yaml; }
+pair || { adb reconnect offline || true; adb wait-for-device; sleep 10; pair; } \
   || { shot pairing-fail; adb exec-out uiautomator dump /dev/tty > "$OUT/pairing-fail.xml" || true; exit 1; }
 flow() {
   maestro --device emulator-5554 test --test-output-dir "$OUT/approval-wait-$1" -e HOST_PORT=$PORT \
